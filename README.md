@@ -48,5 +48,28 @@ docker compose run --rm web sh -c "npm install && npm run check && npm run build
 
 - ผู้สร้างห้องเป็น Host ผ่าน Anonymous Auth uid (`hostUid`) สิทธิ์ถูกบังคับด้วย `firestore.rules` ไม่มี token ลับ และผูกกับเบราว์เซอร์ที่สร้างห้อง
 - doc id ในคิวคือ `videoId` จึงกันเพลงซ้ำด้วย transaction ได้โดยไม่ต้อง query
-- ห้องที่ไม่มีกิจกรรมเกิน 24 ชม. ถูกแสดงเป็น "ปิดแล้ว" ฝั่ง client (ข้อมูลยังอยู่ใน Firestore ถ้าต้องการลบจริงให้ตั้ง TTL policy)
-- ยังไม่มี rate-limit ต่อคน
+- ห้องที่ไม่มีกิจกรรมเกิน 24 ชม. ถูกแสดงเป็น "ปิดแล้ว" ฝั่ง client และข้อมูลถูกลบจริงด้วย Firestore TTL (ดูด้านล่าง)
+- จำกัดเพลงค้างในคิวต่อคน (ค่าเริ่มต้น 3 เพลง, Host ไม่ถูกจำกัด) ผ่านตัวนับ `rooms/{roomId}/members/{uid}` ซึ่ง `firestore.rules` บังคับให้เพิ่มได้ทีละ 1 พร้อมการเพิ่มเพลงเท่านั้น เปลี่ยนค่าต้องแก้ทั้ง `MAX_PER_PERSON` ใน `src/lib/constants.ts` และ `maxPerPerson()` ใน `firestore.rules`
+- Host มีปุ่มเล่น/หยุดชั่วคราวและแถบปรับเสียง (จำค่าเสียงไว้ในเบราว์เซอร์) และสร้าง QR code ของลิงก์ห้องได้
+
+## ตั้งค่า Firestore TTL (ลบห้องเก่าอัตโนมัติ)
+
+ทุก doc มีฟิลด์ `expiresAt` สร้าง TTL policy 3 อัน (Firebase console → Firestore → **TTL** → Create policy) โดยใช้ field `expiresAt` กับ collection group:
+
+| Collection group | Field |
+| --- | --- |
+| `rooms` | `expiresAt` |
+| `queue` | `expiresAt` |
+| `members` | `expiresAt` |
+
+หรือใช้ gcloud:
+
+```powershell
+gcloud firestore fields ttls update expiresAt --collection-group=rooms --enable-ttl
+gcloud firestore fields ttls update expiresAt --collection-group=queue --enable-ttl
+gcloud firestore fields ttls update expiresAt --collection-group=members --enable-ttl
+```
+
+TTL ลบแบบประมาณภายใน 24 ชม. หลังหมดอายุ ไม่ใช่ทันที
+
+**ลำดับการอัปเดตเวอร์ชัน:** `firestore.rules` ใหม่กับเว็บเวอร์ชันใหม่ต้องมาคู่กัน (กฎใหม่ปฏิเสธการขอเพลงจากเว็บเวอร์ชันเก่า) ให้ publish กฎทันทีหลัง deploy tag ใหม่

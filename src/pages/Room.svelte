@@ -2,6 +2,7 @@
   import { ensureUser } from '../lib/firebase';
   import {
     DuplicateSongError,
+    LimitError,
     clearQueue,
     closeRoom,
     removeItem,
@@ -17,8 +18,8 @@
   import NowPlaying from '../components/NowPlaying.svelte';
   import QueueList from '../components/QueueList.svelte';
   import HostPlayer from '../components/HostPlayer.svelte';
-
-  const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
+  import QrCode from '../components/QrCode.svelte';
+  import { ROOM_TTL_MS } from '../lib/constants';
 
   let { roomId }: { roomId: string } = $props();
 
@@ -33,6 +34,7 @@
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
   let skipSignal = $state(0);
   let copied = $state(false);
+  let showQr = $state(false);
 
   const isHost = $derived(!!uid && room?.hostUid === uid);
   const expired = $derived(
@@ -79,7 +81,11 @@
       await requestSong(roomId, video, nickname);
       flash(`เพิ่ม “${video.title}” เข้าคิวแล้ว`);
     } catch (e) {
-      flash(e instanceof DuplicateSongError ? e.message : `ขอเพลงไม่สำเร็จ: ${e instanceof Error ? e.message : e}`);
+      flash(
+        e instanceof DuplicateSongError || e instanceof LimitError
+          ? e.message
+          : `ขอเพลงไม่สำเร็จ: ${e instanceof Error ? e.message : e}`,
+      );
     }
   }
 
@@ -91,7 +97,7 @@
     }
   }
 
-  const remove = (item: QueueItem) => guard(() => removeItem(roomId, item.id));
+  const remove = (item: QueueItem) => guard(() => removeItem(roomId, item));
   const move = (i: number, delta: -1 | 1) => guard(() => swapItems(roomId, queue[i], queue[i + delta]));
   const clear = () => {
     if (confirm('เคลียร์คิวทั้งหมด?')) guard(() => clearQueue(roomId, queue));
@@ -156,7 +162,9 @@
       <div class="row">
         <input class="grow" readonly value={guestLink} onfocus={(e) => e.currentTarget.select()} />
         <button onclick={copyLink}>{copied ? 'คัดลอกแล้ว' : 'คัดลอก'}</button>
+        <button onclick={() => (showQr = !showQr)}>{showQr ? 'ซ่อน QR' : 'QR'}</button>
       </div>
+      {#if showQr}<QrCode value={guestLink} />{/if}
       <p class="muted small">สิทธิ์ Host ผูกกับเบราว์เซอร์นี้ (ล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่องแล้วจะเสียสิทธิ์)</p>
     </section>
 

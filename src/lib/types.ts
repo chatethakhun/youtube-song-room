@@ -5,6 +5,8 @@ export interface Song {
   title: string;
   thumbnail: string;
   requestedBy: string;
+  /** Anonymous Auth uid of the requester; used for the per-person limit */
+  requestedByUid?: string;
 }
 
 export interface CurrentSong extends Song {

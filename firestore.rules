@@ -3,6 +3,11 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Keep in sync with MAX_PER_PERSON in src/lib/constants.ts
+    function maxPerPerson() {
+      return 3;
+    }
+
     function signedIn() {
       return request.auth != null;
     }
@@ -10,6 +15,13 @@ service cloud.firestore {
     function isHost(roomId) {
       return signedIn()
         && get(/databases/$(database)/documents/rooms/$(roomId)).data.hostUid == request.auth.uid;
+    }
+
+    // expiresAt feeds the Firestore TTL policy: must be a near-future timestamp.
+    function validExpiry(ts) {
+      return ts is timestamp
+        && ts > request.time
+        && ts < request.time + duration.value(72, 'h');
     }
 
     match /rooms/{roomId} {
@@ -21,13 +33,15 @@ service cloud.firestore {
         && request.resource.data.roomName is string
         && request.resource.data.roomName.size() > 0
         && request.resource.data.roomName.size() <= 60
-        && request.resource.data.currentSong == null;
+        && request.resource.data.currentSong == null
+        && validExpiry(request.resource.data.expiresAt);
 
-      // Host can change anything; everyone else may only bump lastActivityAt.
+      // Host can change anything; everyone else may only bump lastActivityAt / expiresAt.
       allow update: if isHost(roomId)
         || (signedIn()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastActivityAt'])
-            && request.resource.data.lastActivityAt == request.time);
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastActivityAt', 'expiresAt'])
+            && request.resource.data.lastActivityAt == request.time
+            && validExpiry(request.resource.data.expiresAt));
 
       allow delete: if isHost(roomId);
 
@@ -35,10 +49,11 @@ service cloud.firestore {
         allow read: if true;
 
         // Queue doc id == YouTube videoId, so a duplicate request is a failed create.
+        // The same transaction must raise the requester's members/{uid}.count (see below).
         allow create: if signedIn()
           && itemId == request.resource.data.videoId
           && request.resource.data.videoId.matches('^[A-Za-z0-9_-]{11}$')
-          && request.resource.data.keys().hasOnly(['videoId', 'title', 'thumbnail', 'requestedBy', 'requestedAt'])
+          && request.resource.data.keys().hasOnly(['videoId', 'title', 'thumbnail', 'requestedBy', 'requestedByUid', 'requestedAt', 'expiresAt'])
           && request.resource.data.title is string
           && request.resource.data.title.size() <= 200
           && request.resource.data.thumbnail is string
@@ -46,9 +61,39 @@ service cloud.firestore {
           && request.resource.data.requestedBy is string
           && request.resource.data.requestedBy.size() > 0
           && request.resource.data.requestedBy.size() <= 30
-          && request.resource.data.requestedAt == request.time;
+          && request.resource.data.requestedByUid == request.auth.uid
+          && request.resource.data.requestedAt == request.time
+          && validExpiry(request.resource.data.expiresAt)
+          && existsAfter(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))
+          && getAfter(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid)).data.count >
+             (exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))
+               ? get(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid)).data.count
+               : 0);
 
         allow update, delete: if isHost(roomId);
+      }
+
+      // Per-person count of songs currently waiting in the queue.
+      match /members/{uid} {
+        allow read: if signedIn() && (request.auth.uid == uid || isHost(roomId));
+
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['count', 'expiresAt'])
+          && request.resource.data.count == 1
+          && validExpiry(request.resource.data.expiresAt);
+
+        // A guest can only go up by one and never above the limit; only the Host can lower counts
+        // (when a song is played, removed or cleared) or exceed the limit themselves.
+        allow update: if isHost(roomId)
+          || (signedIn()
+              && request.auth.uid == uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count', 'expiresAt'])
+              && request.resource.data.count == resource.data.count + 1
+              && request.resource.data.count <= maxPerPerson()
+              && validExpiry(request.resource.data.expiresAt));
+
+        allow delete: if isHost(roomId);
       }
     }
   }

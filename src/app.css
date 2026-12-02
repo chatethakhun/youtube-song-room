@@ -111,6 +111,8 @@ button.danger { color: #ff8a8f; }
   line-clamp: 2;
   -webkit-box-orient: vertical;
 }
+.version { text-align: center; margin: 24px 0 8px; }
+.hints { margin: 10px 0 0; padding-left: 18px; }
 .actions { display: flex; gap: 6px; flex: none; }
 .actions button { padding: 6px 10px; }
 

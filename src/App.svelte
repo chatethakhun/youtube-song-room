@@ -14,4 +14,5 @@
   {:else}
     <Home />
   {/if}
+  <footer class="muted small version">{import.meta.env.VITE_APP_VERSION ?? 'dev'}</footer>
 </main>

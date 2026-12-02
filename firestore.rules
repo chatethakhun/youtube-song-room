@@ -1,0 +1,55 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isHost(roomId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/rooms/$(roomId)).data.hostUid == request.auth.uid;
+    }
+
+    match /rooms/{roomId} {
+      allow read: if true;
+
+      // The creator becomes Host: hostUid must be their own anonymous uid.
+      allow create: if signedIn()
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.roomName is string
+        && request.resource.data.roomName.size() > 0
+        && request.resource.data.roomName.size() <= 60
+        && request.resource.data.currentSong == null;
+
+      // Host can change anything; everyone else may only bump lastActivityAt.
+      allow update: if isHost(roomId)
+        || (signedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastActivityAt'])
+            && request.resource.data.lastActivityAt == request.time);
+
+      allow delete: if isHost(roomId);
+
+      match /queue/{itemId} {
+        allow read: if true;
+
+        // Queue doc id == YouTube videoId, so a duplicate request is a failed create.
+        allow create: if signedIn()
+          && itemId == request.resource.data.videoId
+          && request.resource.data.videoId.matches('^[A-Za-z0-9_-]{11}$')
+          && request.resource.data.keys().hasOnly(['videoId', 'title', 'thumbnail', 'requestedBy', 'requestedAt'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() <= 200
+          && request.resource.data.thumbnail is string
+          && request.resource.data.thumbnail.size() <= 300
+          && request.resource.data.requestedBy is string
+          && request.resource.data.requestedBy.size() > 0
+          && request.resource.data.requestedBy.size() <= 30
+          && request.resource.data.requestedAt == request.time;
+
+        allow update, delete: if isHost(roomId);
+      }
+    }
+  }
+}

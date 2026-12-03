@@ -5,7 +5,7 @@ service cloud.firestore {
 
     // Keep in sync with MAX_PER_PERSON in src/lib/constants.ts
     function maxPerPerson() {
-      return 3;
+      return 10;
     }
 
     function signedIn() {

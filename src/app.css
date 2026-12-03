@@ -7,7 +7,9 @@
   --muted: #8d95a3;
   --accent: #ff4e6a;
   --danger: #e5484d;
-  font-family: system-ui, -apple-system, 'Segoe UI', 'Noto Sans Thai', sans-serif;
+  --font-body: 'IBM Plex Sans Thai', system-ui, -apple-system, 'Segoe UI', 'Noto Sans Thai', sans-serif;
+  --font-heading: 'Prompt', 'IBM Plex Sans Thai', system-ui, sans-serif;
+  font-family: var(--font-body);
 }
 
 * { box-sizing: border-box; }
@@ -24,6 +26,7 @@ main {
   padding: 16px;
 }
 
+h1, h2 { font-family: var(--font-heading); font-weight: 600; }
 h1 { margin: 8px 0; font-size: 1.6rem; }
 h2 { margin: 0 0 10px; font-size: 1.05rem; }
 

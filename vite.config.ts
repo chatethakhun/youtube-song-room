@@ -1,10 +1,11 @@
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   // relative asset URLs so the build works under https://<user>.github.io/<repo>/
   base: './',
-  plugins: [svelte()],
+  plugins: [tailwindcss(), svelte()],
   build: {
     rollupOptions: {
       output: {

@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { Button, Card } from 'flowbite-svelte';
+  import { StarOutline, StarSolid } from 'flowbite-svelte-icons';
   import { isFavorite, toggleFavorite } from '../lib/favorites.svelte';
   import type { HistoryItem, Video } from '../lib/types';
+  import SongRow from './SongRow.svelte';
 
   let { items, onPick }: { items: HistoryItem[]; onPick: (video: Video) => void | Promise<void> } = $props();
 
@@ -13,25 +16,24 @@
 </script>
 
 {#if items.length > 0}
-  <section class="card">
-    <h2>เล่นไปแล้ว ({items.length})</h2>
-    <ul class="list">
+  <Card size="xl" class="mb-3 flex-col p-4">
+    <h2 class="mb-2 text-lg text-white">เล่นไปแล้ว ({items.length})</h2>
+    <ul>
       {#each items as h (h.videoId)}
-        <li>
-          <img src={h.thumbnail} alt="" />
-          <div class="grow">
-            <div class="title">{h.title}</div>
-            <div class="muted small">ขอโดย {h.requestedBy}</div>
-          </div>
-          <button
-            class="star"
-            class:on={isFavorite(h.videoId)}
+        <SongRow thumbnail={h.thumbnail} title={h.title} subtitle={`ขอโดย ${h.requestedBy}`}>
+          <Button
+            size="xs"
+            color="alternative"
+            class="p-2"
             title="รายการโปรด"
-            onclick={() => toggleFavorite(toVideo(h))}>{isFavorite(h.videoId) ? '★' : '☆'}</button
+            aria-label="รายการโปรด"
+            onclick={() => toggleFavorite(toVideo(h))}
           >
-          <button class="primary" onclick={() => onPick(toVideo(h))}>ขออีกครั้ง</button>
-        </li>
+            {#if isFavorite(h.videoId)}<StarSolid class="h-4 w-4 text-yellow-400" />{:else}<StarOutline class="h-4 w-4" />{/if}
+          </Button>
+          <Button size="sm" onclick={() => onPick(toVideo(h))}>ขออีกครั้ง</Button>
+        </SongRow>
       {/each}
     </ul>
-  </section>
+  </Card>
 {/if}

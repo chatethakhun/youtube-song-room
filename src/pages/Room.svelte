@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { Alert, Badge, Button, Card, Input, Spinner, Toast } from 'flowbite-svelte';
+  import { CheckOutline, FileCopyOutline, ForwardStepSolid, QrCodeOutline } from 'flowbite-svelte-icons';
+  import { askConfirm } from '../lib/confirm.svelte';
   import { ensureUser } from '../lib/firebase';
   import {
     DuplicateSongError,
@@ -105,11 +108,23 @@
 
   const remove = (item: QueueItem) => guard(() => removeItem(roomId, item));
   const move = (i: number, delta: -1 | 1) => guard(() => swapItems(roomId, queue[i], queue[i + delta]));
-  const clear = () => {
-    if (confirm('เคลียร์คิวทั้งหมด?')) guard(() => clearQueue(roomId, queue));
-  };
+  async function clear() {
+    const ok = await askConfirm({
+      title: 'เคลียร์คิวทั้งหมด?',
+      message: `เพลงในคิว ${queue.length} เพลงจะถูกลบ และทุกคนจะขอเพลงได้อีกตามโควต้า`,
+      confirmLabel: 'เคลียร์คิว',
+      danger: true,
+    });
+    if (ok) await guard(() => clearQueue(roomId, queue));
+  }
   async function close() {
-    if (!confirm('ปิดห้อง? ข้อมูลห้องและคิวจะถูกลบถาวร')) return;
+    const ok = await askConfirm({
+      title: 'ปิดห้อง?',
+      message: 'ข้อมูลห้อง คิว และประวัติเพลงจะถูกลบถาวร ย้อนกลับไม่ได้',
+      confirmLabel: 'ปิดห้อง',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await closeRoom(roomId, queue);
       navigate('/');
@@ -130,60 +145,74 @@
 </script>
 
 {#if loadError}
-  <div class="card error">เกิดข้อผิดพลาด: {loadError}</div>
+  <Alert color="red" class="mb-3">เกิดข้อผิดพลาด: {loadError}</Alert>
 {/if}
 
 {#if !loaded}
-  <p class="muted">กำลังโหลดห้อง…</p>
+  <div class="flex items-center gap-2 text-gray-400"><Spinner size="5" />กำลังโหลดห้อง…</div>
 {:else if !room}
-  <div class="card">
-    <h2>ไม่พบห้องนี้</h2>
-    <p class="muted">ห้องอาจถูกปิดไปแล้ว หรือรหัสห้องผิด</p>
-    <button onclick={() => navigate('/')}>กลับหน้าแรก</button>
-  </div>
+  <Card size="xl" class="mb-3 flex-col p-4">
+    <h2 class="mb-1 text-lg text-white">ไม่พบห้องนี้</h2>
+    <p class="mb-3 text-gray-400">ห้องอาจถูกปิดไปแล้ว หรือรหัสห้องผิด</p>
+    <div><Button color="alternative" onclick={() => navigate('/')}>กลับหน้าแรก</Button></div>
+  </Card>
 {:else if expired}
-  <div class="card">
-    <h2>ห้อง “{room.roomName}” ปิดแล้ว</h2>
-    <p class="muted">ไม่มีกิจกรรมเกิน 24 ชั่วโมง</p>
-    <button onclick={() => navigate('/')}>กลับหน้าแรก</button>
-  </div>
+  <Card size="xl" class="mb-3 flex-col p-4">
+    <h2 class="mb-1 text-lg text-white">ห้อง “{room.roomName}” ปิดแล้ว</h2>
+    <p class="mb-3 text-gray-400">ไม่มีกิจกรรมเกิน 24 ชั่วโมง</p>
+    <div><Button color="alternative" onclick={() => navigate('/')}>กลับหน้าแรก</Button></div>
+  </Card>
 {:else if !nickname}
-  <form class="card" onsubmit={saveNick}>
-    <h2>เข้าห้อง “{room.roomName}”</h2>
-    <p class="muted">ตั้งชื่อเล่นไว้แสดงคู่กับเพลงที่คุณขอ</p>
-    <input bind:value={nickInput} placeholder="ชื่อเล่น" maxlength="30" required />
-    <button class="primary">เข้าห้อง</button>
-  </form>
+  <Card size="xl" class="mb-3 flex-col p-4">
+    <form class="flex flex-col gap-3" onsubmit={saveNick}>
+      <h2 class="text-lg text-white">เข้าห้อง “{room.roomName}”</h2>
+      <p class="text-gray-400">ตั้งชื่อเล่นไว้แสดงคู่กับเพลงที่คุณขอ</p>
+      <Input bind:value={nickInput} placeholder="ชื่อเล่น" maxlength={30} required />
+      <Button type="submit">เข้าห้อง</Button>
+    </form>
+  </Card>
 {:else}
-  <header class="room-head">
-    <h1>{room.roomName}</h1>
-    <span class="badge">{isHost ? 'Host' : `แขก · ${nickname}`}</span>
+  <header class="my-2 flex items-center gap-3">
+    <h1 class="text-2xl text-white">{room.roomName}</h1>
+    <Badge color={isHost ? 'primary' : 'gray'}>{isHost ? 'Host' : `แขก · ${nickname}`}</Badge>
   </header>
 
-  {#if notice}<div class="toast">{notice}</div>{/if}
+  {#if notice}
+    <div class="pointer-events-none fixed inset-x-0 top-3 z-50 flex justify-center px-4">
+      <Toast color="primary" dismissable={false} class="pointer-events-auto max-w-sm">{notice}</Toast>
+    </div>
+  {/if}
 
   {#if isHost}
-    <section class="card">
-      <h2>ลิงก์สำหรับแชร์ให้เพื่อน</h2>
-      <div class="row">
-        <input class="grow" readonly value={guestLink} onfocus={(e) => e.currentTarget.select()} />
-        <button onclick={copyLink}>{copied ? 'คัดลอกแล้ว' : 'คัดลอก'}</button>
-        <button onclick={() => (showQr = !showQr)}>{showQr ? 'ซ่อน QR' : 'QR'}</button>
+    <Card size="xl" class="mb-3 flex-col p-4">
+      <h2 class="mb-3 text-lg text-white">ลิงก์สำหรับแชร์ให้เพื่อน</h2>
+      <div class="flex gap-2">
+        <Input class="flex-1" readonly value={guestLink} onfocus={(e) => (e.target as HTMLInputElement).select()} />
+        <Button color="alternative" onclick={copyLink}>
+          {#if copied}<CheckOutline class="me-1.5 h-4 w-4" />คัดลอกแล้ว{:else}<FileCopyOutline class="me-1.5 h-4 w-4" />คัดลอก{/if}
+        </Button>
+        <Button color="alternative" onclick={() => (showQr = !showQr)}>
+          <QrCodeOutline class="me-1.5 h-4 w-4" />{showQr ? 'ซ่อน QR' : 'QR'}
+        </Button>
       </div>
       {#if showQr}<QrCode value={guestLink} />{/if}
-      <p class="muted small">สิทธิ์ Host ผูกกับเบราว์เซอร์นี้ (ล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่องแล้วจะเสียสิทธิ์)</p>
-    </section>
+      <p class="mt-3 text-xs text-gray-400">
+        สิทธิ์ Host ผูกกับเบราว์เซอร์นี้ (ล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่องแล้วจะเสียสิทธิ์)
+      </p>
+    </Card>
 
     <HostPlayer {roomId} current={room.currentSong} {queue} {history} {skipSignal} />
 
-    <section class="card">
-      <h2>ควบคุม</h2>
-      <div class="row wrap">
-        <button onclick={() => skipSignal++}>⏭ ข้ามเพลง</button>
-        <button onclick={clear} disabled={queue.length === 0}>เคลียร์คิว</button>
-        <button class="danger" onclick={close}>ปิดห้อง</button>
+    <Card size="xl" class="mb-3 flex-col p-4">
+      <h2 class="mb-3 text-lg text-white">ควบคุม</h2>
+      <div class="flex flex-wrap gap-2">
+        <Button color="alternative" onclick={() => skipSignal++}>
+          <ForwardStepSolid class="me-1.5 h-4 w-4" />ข้ามเพลง
+        </Button>
+        <Button color="alternative" onclick={clear} disabled={queue.length === 0}>เคลียร์คิว</Button>
+        <Button color="red" outline onclick={close}>ปิดห้อง</Button>
       </div>
-    </section>
+    </Card>
   {/if}
 
   <NowPlaying song={room.currentSong} />

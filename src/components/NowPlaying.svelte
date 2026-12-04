@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { Card } from 'flowbite-svelte';
   import type { CurrentSong } from '../lib/types';
 
   let { song }: { song: CurrentSong | null } = $props();
@@ -19,17 +20,17 @@
   });
 </script>
 
-<section class="card now">
-  <h2>กำลังเล่น</h2>
+<Card size="xl" class="mb-3 flex-col p-4">
+  <h2 class="mb-3 text-lg text-white">กำลังเล่น</h2>
   {#if song}
-    <div class="row">
-      <img src={song.thumbnail} alt="" />
-      <div class="grow">
-        <div class="title">{song.title}</div>
-        <div class="muted small">ขอโดย {song.requestedBy} · เล่นมาแล้วประมาณ {elapsed}</div>
+    <div class="flex items-center gap-3">
+      <img src={song.thumbnail} alt="" class="h-[45px] w-20 flex-none rounded-md object-cover" />
+      <div class="min-w-0 flex-1">
+        <div class="title text-white">{song.title}</div>
+        <div class="text-sm text-gray-400">ขอโดย {song.requestedBy} · เล่นมาแล้วประมาณ {elapsed}</div>
       </div>
     </div>
   {:else}
-    <p class="muted">ยังไม่มีเพลงที่เล่นอยู่</p>
+    <p class="text-gray-400">ยังไม่มีเพลงที่เล่นอยู่</p>
   {/if}
-</section>
+</Card>

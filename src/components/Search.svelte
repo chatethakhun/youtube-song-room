@@ -1,7 +1,10 @@
 <script lang="ts">
+  import { Alert, Button, Card, Input, Spinner } from 'flowbite-svelte';
+  import { SearchOutline, StarOutline, StarSolid } from 'flowbite-svelte-icons';
   import { QuotaExceededError, getVideo, parseVideoId, searchVideos, youtubeConfigured } from '../lib/youtube';
   import { isFavorite, toggleFavorite } from '../lib/favorites.svelte';
   import type { Video } from '../lib/types';
+  import SongRow from './SongRow.svelte';
 
   let { onPick }: { onPick: (video: Video) => void | Promise<void> } = $props();
 
@@ -43,38 +46,43 @@
   }
 </script>
 
-<section class="card">
-  <h2>ค้นหาเพลง</h2>
+<Card size="xl" class="mb-3 flex-col p-4">
+  <h2 class="mb-3 text-lg text-white">ค้นหาเพลง</h2>
   {#if !youtubeConfigured}
-    <p class="warn">ยังไม่ได้ตั้งค่า <code>VITE_YT_API_KEY</code></p>
+    <Alert color="yellow" class="mb-3">ยังไม่ได้ตั้งค่า <code>VITE_YT_API_KEY</code></Alert>
   {/if}
-  <form class="row" onsubmit={submit}>
-    <input
-      class="grow"
+  <form class="flex gap-2" onsubmit={submit}>
+    <Input
+      class="flex-1"
       bind:value={q}
       placeholder="พิมพ์ชื่อเพลง หรือวางลิงก์ YouTube แล้วกด Enter"
     />
-    <button class="primary" disabled={loading || q.trim().length < 2}>{loading ? '…' : 'ค้นหา'}</button>
+    <Button type="submit" disabled={loading || q.trim().length < 2}>
+      {#if loading}<Spinner size="4" />{:else}<SearchOutline class="me-1.5 h-4 w-4" />ค้นหา{/if}
+    </Button>
   </form>
-  <p class="muted small">วางลิงก์วิดีโอจะใช้โควต้าน้อยกว่าการค้นหาชื่อมาก</p>
-  {#if error}<p class={quotaOut ? 'warn' : 'error'}>{error}</p>{/if}
+  <p class="mt-2 text-xs text-gray-400">วางลิงก์วิดีโอจะใช้โควต้าน้อยกว่าการค้นหาชื่อมาก</p>
+  {#if error}
+    <Alert color={quotaOut ? 'yellow' : 'red'} class="mt-3">{error}</Alert>
+  {/if}
 
-  <ul class="list">
-    {#each results as v (v.videoId)}
-      <li>
-        <img src={v.thumbnail} alt="" />
-        <div class="grow">
-          <div class="title">{v.title}</div>
-          <div class="muted small">{v.duration}</div>
-        </div>
-        <button
-          class="star"
-          class:on={isFavorite(v.videoId)}
-          title="รายการโปรด"
-          onclick={() => toggleFavorite(v)}>{isFavorite(v.videoId) ? '★' : '☆'}</button
-        >
-        <button class="primary" onclick={() => onPick(v)}>ขอเพลง</button>
-      </li>
-    {/each}
-  </ul>
-</section>
+  {#if results.length > 0}
+    <ul class="mt-3">
+      {#each results as v (v.videoId)}
+        <SongRow thumbnail={v.thumbnail} title={v.title} subtitle={v.duration}>
+          <Button
+            size="xs"
+            color="alternative"
+            class="p-2"
+            title="รายการโปรด"
+            aria-label="รายการโปรด"
+            onclick={() => toggleFavorite(v)}
+          >
+            {#if isFavorite(v.videoId)}<StarSolid class="h-4 w-4 text-yellow-400" />{:else}<StarOutline class="h-4 w-4" />{/if}
+          </Button>
+          <Button size="sm" onclick={() => onPick(v)}>ขอเพลง</Button>
+        </SongRow>
+      {/each}
+    </ul>
+  {/if}
+</Card>

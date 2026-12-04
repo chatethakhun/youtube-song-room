@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { Alert, Button, Card, Checkbox, Range } from 'flowbite-svelte';
+  import { PauseSolid, PlaySolid, VolumeUpSolid } from 'flowbite-svelte-icons';
   import { loadYouTubeApi } from '../lib/youtube';
   import { playFromHistory, playNext } from '../lib/rooms';
   import { pickAutoplay } from '../lib/autoplay';
@@ -112,25 +114,24 @@
   });
 </script>
 
-<section class="card">
-  <h2>Player (Host)</h2>
-  <div class="player"><div bind:this={el}></div></div>
-  <div class="controls">
-    <button onclick={togglePlay} disabled={!ready || !current}>{playing ? '⏸ หยุดชั่วคราว' : '▶ เล่น'}</button>
-    <label class="muted small row">
-      🔊
-      <input type="range" min="0" max="100" step="1" bind:value={volume} aria-label="ระดับเสียง" />
-      {volume}
+<Card size="xl" class="mb-3 flex-col p-4">
+  <h2 class="mb-3 text-lg text-white">Player (Host)</h2>
+  <div class="player aspect-video overflow-hidden rounded-lg bg-black"><div bind:this={el}></div></div>
+  <div class="mt-3 flex flex-wrap items-center gap-3">
+    <Button color="alternative" onclick={togglePlay} disabled={!ready || !current}>
+      {#if playing}<PauseSolid class="me-1.5 h-4 w-4" />หยุดชั่วคราว{:else}<PlaySolid class="me-1.5 h-4 w-4" />เล่น{/if}
+    </Button>
+    <label class="flex items-center gap-2 text-sm text-gray-400">
+      <VolumeUpSolid class="h-4 w-4" />
+      <Range bind:value={volume} min={0} max={100} step={1} class="w-36" aria-label="ระดับเสียง" />
+      <span class="w-8 text-end">{volume}</span>
     </label>
   </div>
-  <label class="muted small row check">
-    <input type="checkbox" bind:checked={autoplay} />
-    เล่นเพลงสุ่มจากประวัติต่อเมื่อคิวว่าง
-  </label>
-  <ul class="muted small hints">
+  <Checkbox class="mt-3" bind:checked={autoplay}>เล่นเพลงสุ่มจากประวัติต่อเมื่อคิวว่าง</Checkbox>
+  <ul class="mt-3 list-disc ps-5 text-xs text-gray-400">
     <li>ถ้าเบราว์เซอร์บล็อกการเล่นอัตโนมัติ ให้กดปุ่ม play บนวิดีโอหนึ่งครั้ง</li>
     <li>เปิดแท็บนี้ค้างไว้ในหน้าจอที่มองเห็น เบราว์เซอร์มือถืออาจหยุดเล่นเมื่อแท็บอยู่เบื้องหลังหรือปิดจอ</li>
     <li>ไม่ต้องมี YouTube Premium แต่ถ้า Host login Premium ในเบราว์เซอร์นี้ มักจะไม่มีโฆษณาคั่น ถ้าไม่มี โฆษณาอาจทำให้เพลงเริ่มช้าลง</li>
   </ul>
-  {#if error}<p class="error">{error}</p>{/if}
-</section>
+  {#if error}<Alert color="red" class="mt-3">{error}</Alert>{/if}
+</Card>

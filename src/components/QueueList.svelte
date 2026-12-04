@@ -1,5 +1,8 @@
 <script lang="ts">
+  import { Button, Card } from 'flowbite-svelte';
+  import { ArrowDownOutline, ArrowUpOutline, TrashBinOutline } from 'flowbite-svelte-icons';
   import type { QueueItem } from '../lib/types';
+  import SongRow from './SongRow.svelte';
 
   let {
     items,
@@ -16,30 +19,44 @@
   } = $props();
 </script>
 
-<section class="card">
-  <h2>คิว ({items.length})</h2>
+<Card size="xl" class="mb-3 flex-col p-4">
+  <h2 class="mb-2 text-lg text-white">คิว ({items.length})</h2>
   {#if items.length === 0}
-    <p class="muted">คิวว่าง — ค้นหาเพลงแล้วกดขอเพลงได้เลย</p>
+    <p class="text-gray-400">คิวว่าง — ค้นหาเพลงแล้วกดขอเพลงได้เลย</p>
   {/if}
-  <ol class="list">
+  <ol>
     {#each items as item, i (item.id)}
-      <li>
-        <span class="num">{i + 1}</span>
-        <img src={item.thumbnail} alt="" />
-        <div class="grow">
-          <div class="title">{item.title}</div>
-          <div class="muted small">ขอโดย {item.requestedBy}</div>
-        </div>
-        {#if isHost || (uid && item.requestedByUid === uid)}
-          <div class="actions">
-            {#if isHost}
-              <button title="ขึ้น" disabled={i === 0} onclick={() => onMove(i, -1)}>↑</button>
-              <button title="ลง" disabled={i === items.length - 1} onclick={() => onMove(i, 1)}>↓</button>
-            {/if}
-            <button title={isHost ? 'ลบ' : 'ลบเพลงของฉัน'} class="danger" onclick={() => onRemove(item)}>✕</button>
-          </div>
+      <SongRow num={i + 1} thumbnail={item.thumbnail} title={item.title} subtitle={`ขอโดย ${item.requestedBy}`}>
+        {#if isHost}
+          <Button size="xs" color="alternative" class="p-2" title="ขึ้น" aria-label="ขึ้น" disabled={i === 0} onclick={() => onMove(i, -1)}>
+            <ArrowUpOutline class="h-4 w-4" />
+          </Button>
+          <Button
+            size="xs"
+            color="alternative"
+            class="p-2"
+            title="ลง"
+            aria-label="ลง"
+            disabled={i === items.length - 1}
+            onclick={() => onMove(i, 1)}
+          >
+            <ArrowDownOutline class="h-4 w-4" />
+          </Button>
         {/if}
-      </li>
+        {#if isHost || (uid && item.requestedByUid === uid)}
+          <Button
+            size="xs"
+            color="red"
+            outline
+            class="p-2"
+            title={isHost ? 'ลบ' : 'ลบเพลงของฉัน'}
+            aria-label={isHost ? 'ลบ' : 'ลบเพลงของฉัน'}
+            onclick={() => onRemove(item)}
+          >
+            <TrashBinOutline class="h-4 w-4" />
+          </Button>
+        {/if}
+      </SongRow>
     {/each}
   </ol>
-</section>
+</Card>

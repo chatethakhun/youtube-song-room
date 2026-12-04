@@ -20,5 +20,5 @@
 </script>
 
 {#if src}
-  <img class="qr" {src} alt="QR code ของลิงก์ห้อง" width="240" height="240" />
+  <img class="mx-auto mt-3 block rounded-lg" {src} alt="QR code ของลิงก์ห้อง" width="240" height="240" />
 {/if}

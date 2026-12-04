@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Alert, Button, Card, Input, Spinner } from 'flowbite-svelte';
   import { firebaseConfigured } from '../lib/firebase';
   import { createRoom } from '../lib/rooms';
   import { navigate } from '../lib/router.svelte';
@@ -30,26 +31,30 @@
   }
 </script>
 
-<h1>🎵 ห้องขอเพลง</h1>
-<p class="muted">สร้างห้อง แล้วแชร์ลิงก์ให้เพื่อนขอเพลงเข้าคิว ไม่ต้องสมัครสมาชิก</p>
+<h1 class="my-2 text-3xl text-white">🎵 ห้องขอเพลง</h1>
+<p class="mb-4 text-gray-400">สร้างห้อง แล้วแชร์ลิงก์ให้เพื่อนขอเพลงเข้าคิว ไม่ต้องสมัครสมาชิก</p>
 
 {#if !firebaseConfigured}
-  <div class="card warn">
+  <Alert color="yellow" class="mb-3">
     ยังไม่ได้ตั้งค่า Firebase — คัดลอก <code>.env.example</code> เป็น <code>.env</code> แล้วกรอกค่า จากนั้นรัน dev server ใหม่
-  </div>
+  </Alert>
 {/if}
 
-<form class="card" onsubmit={create}>
-  <h2>สร้างห้องใหม่</h2>
-  <input bind:value={roomName} placeholder="ชื่อห้อง" maxlength="60" required />
-  <button class="primary" disabled={creating || !firebaseConfigured}>
-    {creating ? 'กำลังสร้าง…' : 'สร้างห้อง (คุณเป็น Host)'}
-  </button>
-  {#if error}<p class="error">{error}</p>{/if}
-</form>
+<Card size="xl" class="mb-3 flex-col p-4">
+  <form class="flex flex-col gap-3" onsubmit={create}>
+    <h2 class="text-lg text-white">สร้างห้องใหม่</h2>
+    <Input bind:value={roomName} placeholder="ชื่อห้อง" maxlength={60} required />
+    <Button type="submit" disabled={creating || !firebaseConfigured}>
+      {#if creating}<Spinner class="me-2" size="4" />กำลังสร้าง…{:else}สร้างห้อง (คุณเป็น Host){/if}
+    </Button>
+    {#if error}<Alert color="red">{error}</Alert>{/if}
+  </form>
+</Card>
 
-<form class="card" onsubmit={join}>
-  <h2>เข้าห้องด้วยรหัส</h2>
-  <input bind:value={joinCode} placeholder="รหัสห้อง หรือวางลิงก์" required />
-  <button>เข้าห้อง</button>
-</form>
+<Card size="xl" class="mb-3 flex-col p-4">
+  <form class="flex flex-col gap-3" onsubmit={join}>
+    <h2 class="text-lg text-white">เข้าห้องด้วยรหัส</h2>
+    <Input bind:value={joinCode} placeholder="รหัสห้อง หรือวางลิงก์" required />
+    <Button type="submit" color="alternative">เข้าห้อง</Button>
+  </form>
+</Card>

@@ -52,6 +52,7 @@ docker compose run --rm web sh -c "npm install && npm run check && npm test && n
 - จำกัดเพลงค้างในคิวต่อคน (ค่าเริ่มต้น 10 เพลง, Host ไม่ถูกจำกัด) ผ่านตัวนับ `rooms/{roomId}/members/{uid}` ซึ่ง `firestore.rules` บังคับให้เพิ่มได้ทีละ 1 พร้อมการเพิ่มเพลงเท่านั้น เปลี่ยนค่าต้องแก้ทั้ง `MAX_PER_PERSON` ใน `src/lib/constants.ts` และ `maxPerPerson()` ใน `firestore.rules`
 - ประวัติเพลงที่เล่นแล้วเก็บที่ `rooms/{roomId}/history/{videoId}` (Host เป็นคนเขียน) ใช้ทั้งปุ่ม "ขออีกครั้ง" และการเล่นเพลงสุ่มต่อเมื่อคิวว่าง (Host ปิดได้ที่ checkbox ในตัวเล่น)
 - รายการโปรดเก็บใน localStorage ของเครื่อง (ไม่แตะ Firestore และไม่เสียโควต้า YouTube)
+- UI ใช้ [Flowbite Svelte](https://flowbite-svelte.com/) บน Tailwind CSS 4 (โหมดมืดตลอด สีหลักตั้งใน `src/app.css`) และกล่องยืนยันใช้ `askConfirm()` ใน `src/lib/confirm.svelte.ts` แทน `window.confirm`
 - Host มีปุ่มเล่น/หยุดชั่วคราวและแถบปรับเสียง (จำค่าเสียงไว้ในเบราว์เซอร์) และสร้าง QR code ของลิงก์ห้องได้
 
 ## ตั้งค่า Firestore TTL (ลบห้องเก่าอัตโนมัติ)

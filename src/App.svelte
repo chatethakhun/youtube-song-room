@@ -2,11 +2,12 @@
   import { router } from './lib/router.svelte';
   import Home from './pages/Home.svelte';
   import Room from './pages/Room.svelte';
+  import ConfirmModal from './components/ConfirmModal.svelte';
 
   const roomId = $derived(/^\/room\/([A-Za-z0-9_-]+)\/?$/.exec(router.path)?.[1] ?? null);
 </script>
 
-<main>
+<main class="mx-auto max-w-2xl p-4">
   {#if roomId}
     {#key roomId}
       <Room {roomId} />
@@ -14,5 +15,7 @@
   {:else}
     <Home />
   {/if}
-  <footer class="muted small version">{import.meta.env.VITE_APP_VERSION ?? 'dev'}</footer>
+  <footer class="mt-6 mb-2 text-center text-sm text-gray-400">{import.meta.env.VITE_APP_VERSION ?? 'dev'}</footer>
 </main>
+
+<ConfirmModal />

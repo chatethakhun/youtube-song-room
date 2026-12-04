@@ -12,6 +12,7 @@ const h = vi.hoisted(() => {
     setDocs: [] as { path: string; data: Record<string, unknown> }[],
     updates: [] as { path: string; data: Record<string, unknown> }[],
     memberDocs: [] as Ref[],
+    historyDocs: [] as Ref[],
   };
   const snap = (path: string) => ({
     exists: () => state.docs.has(path),
@@ -33,8 +34,11 @@ vi.mock('firebase/firestore', () => ({
   collection: (_db: unknown, ...seg: string[]) => ({ path: seg.join('/') }),
   query: (c: unknown) => c,
   orderBy: (f: string, d: string) => ({ f, d }),
+  limit: (n: number) => ({ limit: n }),
   onSnapshot: vi.fn(),
-  getDocs: vi.fn(async () => ({ docs: h.state.memberDocs.map((ref) => ({ ref })) })),
+  getDocs: vi.fn(async (col: { path: string }) => ({
+    docs: (col.path.endsWith('/history') ? h.state.historyDocs : h.state.memberDocs).map((ref) => ({ ref })),
+  })),
   setDoc: vi.fn(async (ref: { path: string }, data: Record<string, unknown>) => {
     h.state.setDocs.push({ path: ref.path, data });
   }),
@@ -54,6 +58,7 @@ vi.mock('firebase/firestore', () => ({
     h.state.batches.push(batch);
     return {
       update: (ref: { path: string }, data: Record<string, unknown>) => batch.ops.push({ op: 'update', path: ref.path, data }),
+      set: (ref: { path: string }, data: Record<string, unknown>) => batch.ops.push({ op: 'set', path: ref.path, data }),
       delete: (ref: { path: string }) => batch.ops.push({ op: 'delete', path: ref.path }),
       commit: async () => {
         batch.committed = true;
@@ -69,6 +74,7 @@ import {
   clearQueue,
   closeRoom,
   createRoom,
+  playFromHistory,
   playNext,
   removeItem,
   requestSong,
@@ -95,6 +101,7 @@ beforeEach(() => {
   h.state.setDocs.length = 0;
   h.state.updates.length = 0;
   h.state.memberDocs.length = 0;
+  h.state.historyDocs.length = 0;
   h.state.docs.set('rooms/r1', { hostUid: 'host', currentSong: null });
 });
 
@@ -239,6 +246,17 @@ describe('playNext', () => {
       },
       { op: 'delete', path: 'rooms/r1/queue/aaaaaaaaaaa' },
       { op: 'update', path: 'rooms/r1/members/u9', data: { count: { increment: -1 } } },
+      {
+        op: 'set',
+        path: 'rooms/r1/history/aaaaaaaaaaa',
+        data: expect.objectContaining({
+          videoId: 'aaaaaaaaaaa',
+          title: 'song aaaaaaaaaaa',
+          requestedBy: 'Nick',
+          playedAt: 'SERVER_TS',
+          expiresAt: expect.anything(),
+        }),
+      },
     ]);
   });
 
@@ -253,7 +271,7 @@ describe('playNext', () => {
     await playNext('r1', item('aaaaaaaaaaa', undefined));
     const paths = h.state.batches[0].ops.map((o) => o.path);
     expect(paths.some((p) => p.includes('members'))).toBe(false);
-    expect(paths).toHaveLength(2);
+    expect(paths).toEqual(['rooms/r1', 'rooms/r1/queue/aaaaaaaaaaa', 'rooms/r1/history/aaaaaaaaaaa']);
   });
 
   it('stores null (not undefined) when the uid is unknown', async () => {
@@ -268,9 +286,19 @@ describe('removeItem', () => {
     await removeItem('r1', item('aaaaaaaaaaa', 'u3'));
     expect(h.state.batches[0].ops).toEqual([
       { op: 'delete', path: 'rooms/r1/queue/aaaaaaaaaaa' },
-      { op: 'update', path: 'rooms/r1/members/u3', data: { count: { increment: -1 } } },
+      {
+        op: 'update',
+        path: 'rooms/r1/members/u3',
+        // removedItemId lets the security rules tie the decrement to this exact deletion
+        data: { count: { increment: -1 }, removedItemId: 'aaaaaaaaaaa' },
+      },
     ]);
     expect(h.state.batches[0].committed).toBe(true);
+  });
+
+  it('skips the counter update for legacy items without a requester uid', async () => {
+    await removeItem('r1', item('aaaaaaaaaaa', undefined));
+    expect(h.state.batches[0].ops).toEqual([{ op: 'delete', path: 'rooms/r1/queue/aaaaaaaaaaa' }]);
   });
 });
 
@@ -317,17 +345,43 @@ describe('clearQueue', () => {
 });
 
 describe('closeRoom', () => {
-  it('deletes queue items, member docs and the room itself in one batch, room last', async () => {
+  it('deletes queue items, member docs, history and the room itself in one batch, room last', async () => {
     h.state.memberDocs.push({ path: 'rooms/r1/members/u1' }, { path: 'rooms/r1/members/u2' });
+    h.state.historyDocs.push({ path: 'rooms/r1/history/hhhhhhhhhhh' });
     await closeRoom('r1', [item('aaaaaaaaaaa', 'u1')]);
     const ops = h.state.batches[0].ops;
     expect(ops.map((o) => o.path)).toEqual([
       'rooms/r1/queue/aaaaaaaaaaa',
       'rooms/r1/members/u1',
       'rooms/r1/members/u2',
+      'rooms/r1/history/hhhhhhhhhhh',
       'rooms/r1',
     ]);
     expect(ops.every((o) => o.op === 'delete')).toBe(true);
+    expect(h.state.batches[0].committed).toBe(true);
+  });
+});
+
+describe('playFromHistory (autoplay)', () => {
+  const song = { videoId: 'hhhhhhhhhhh', title: 'old song', thumbnail: 'h.jpg', requestedBy: 'Nick', playedAt: null };
+
+  it('sets it as the current song without touching the queue or counters, and bumps its history entry', async () => {
+    await playFromHistory('r1', song);
+    expect(h.state.batches[0].ops).toEqual([
+      {
+        op: 'update',
+        path: 'rooms/r1',
+        data: expect.objectContaining({
+          currentSong: expect.objectContaining({
+            videoId: 'hhhhhhhhhhh',
+            requestedBy: '🔀 เล่นต่ออัตโนมัติ',
+            requestedByUid: null,
+            startedAt: 'SERVER_TS',
+          }),
+        }),
+      },
+      { op: 'update', path: 'rooms/r1/history/hhhhhhhhhhh', data: expect.objectContaining({ playedAt: 'SERVER_TS' }) },
+    ]);
     expect(h.state.batches[0].committed).toBe(true);
   });
 });

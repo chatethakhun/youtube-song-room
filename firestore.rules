@@ -70,7 +70,15 @@ service cloud.firestore {
                ? get(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid)).data.count
                : 0);
 
-        allow update, delete: if isHost(roomId);
+        allow update: if isHost(roomId);
+
+        // Host can remove any song. A guest can remove only their own, and in the same batch must
+        // lower their own members/{uid}.count by exactly 1 (so removing frees one slot, never more).
+        allow delete: if isHost(roomId)
+          || (signedIn()
+              && resource.data.requestedByUid == request.auth.uid
+              && getAfter(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid)).data.count ==
+                 get(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid)).data.count - 1);
       }
 
       // Per-person count of songs currently waiting in the queue.
@@ -83,16 +91,34 @@ service cloud.firestore {
           && request.resource.data.count == 1
           && validExpiry(request.resource.data.expiresAt);
 
-        // A guest can only go up by one and never above the limit; only the Host can lower counts
-        // (when a song is played, removed or cleared) or exceed the limit themselves.
+        // A guest can go up by one (never above the limit), or down by one only while deleting their
+        // own queue doc named in removedItemId in the same batch. The Host can change any count
+        // (when a song is played, removed or cleared) and can exceed the limit themselves.
         allow update: if isHost(roomId)
           || (signedIn()
               && request.auth.uid == uid
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count', 'expiresAt'])
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count', 'expiresAt', 'removedItemId'])
               && request.resource.data.count == resource.data.count + 1
               && request.resource.data.count <= maxPerPerson()
-              && validExpiry(request.resource.data.expiresAt));
+              && validExpiry(request.resource.data.expiresAt))
+          || (signedIn()
+              && request.auth.uid == uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count', 'removedItemId'])
+              && request.resource.data.count == resource.data.count - 1
+              && request.resource.data.removedItemId is string
+              && exists(/databases/$(database)/documents/rooms/$(roomId)/queue/$(request.resource.data.removedItemId))
+              && get(/databases/$(database)/documents/rooms/$(roomId)/queue/$(request.resource.data.removedItemId)).data.requestedByUid == request.auth.uid
+              && !existsAfter(/databases/$(database)/documents/rooms/$(roomId)/queue/$(request.resource.data.removedItemId)));
 
+        allow delete: if isHost(roomId);
+      }
+
+      // Songs already played in this room (doc id == videoId). Only the Host writes it.
+      match /history/{videoId} {
+        allow read: if true;
+        allow create, update: if isHost(roomId)
+          && videoId.matches('^[A-Za-z0-9_-]{11}$')
+          && validExpiry(request.resource.data.expiresAt);
         allow delete: if isHost(roomId);
       }
     }

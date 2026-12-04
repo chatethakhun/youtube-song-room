@@ -4,11 +4,13 @@
   let {
     items,
     isHost,
+    uid,
     onRemove,
     onMove,
   }: {
     items: QueueItem[];
     isHost: boolean;
+    uid: string | null;
     onRemove: (item: QueueItem) => void;
     onMove: (index: number, delta: -1 | 1) => void;
   } = $props();
@@ -28,11 +30,13 @@
           <div class="title">{item.title}</div>
           <div class="muted small">ขอโดย {item.requestedBy}</div>
         </div>
-        {#if isHost}
+        {#if isHost || (uid && item.requestedByUid === uid)}
           <div class="actions">
-            <button title="ขึ้น" disabled={i === 0} onclick={() => onMove(i, -1)}>↑</button>
-            <button title="ลง" disabled={i === items.length - 1} onclick={() => onMove(i, 1)}>↓</button>
-            <button title="ลบ" class="danger" onclick={() => onRemove(item)}>✕</button>
+            {#if isHost}
+              <button title="ขึ้น" disabled={i === 0} onclick={() => onMove(i, -1)}>↑</button>
+              <button title="ลง" disabled={i === items.length - 1} onclick={() => onMove(i, 1)}>↓</button>
+            {/if}
+            <button title={isHost ? 'ลบ' : 'ลบเพลงของฉัน'} class="danger" onclick={() => onRemove(item)}>✕</button>
           </div>
         {/if}
       </li>

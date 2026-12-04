@@ -4,6 +4,7 @@ import {
   doc,
   getDocs,
   increment,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -15,7 +16,7 @@ import {
 } from 'firebase/firestore';
 import { db, ensureUser } from './firebase';
 import { MAX_PER_PERSON, ROOM_TTL_MS } from './constants';
-import type { QueueItem, Room, Video } from './types';
+import type { HistoryItem, QueueItem, Room, Video } from './types';
 
 export class DuplicateSongError extends Error {
   constructor() {
@@ -34,6 +35,8 @@ const queueCol = (roomId: string) => collection(db, 'rooms', roomId, 'queue');
 const queueRef = (roomId: string, id: string) => doc(db, 'rooms', roomId, 'queue', id);
 const membersCol = (roomId: string) => collection(db, 'rooms', roomId, 'members');
 const memberRef = (roomId: string, uid: string) => doc(db, 'rooms', roomId, 'members', uid);
+const historyCol = (roomId: string) => collection(db, 'rooms', roomId, 'history');
+const historyRef = (roomId: string, videoId: string) => doc(db, 'rooms', roomId, 'history', videoId);
 
 /**
  * Every doc carries `expiresAt` so a Firestore TTL policy (collection groups: rooms, queue,
@@ -133,14 +136,60 @@ export async function playNext(roomId: string, next: QueueItem | null) {
   if (next) {
     batch.delete(queueRef(roomId, next.id));
     if (next.requestedByUid) batch.update(memberRef(roomId, next.requestedByUid), { count: increment(-1) });
+    // doc id == videoId: replaying a song refreshes its entry instead of growing the history
+    batch.set(historyRef(roomId, next.videoId), {
+      videoId: next.videoId,
+      title: next.title,
+      thumbnail: next.thumbnail,
+      requestedBy: next.requestedBy,
+      playedAt: serverTimestamp(),
+      expiresAt: CHILD_EXPIRY(),
+    });
   }
   await batch.commit();
 }
 
+export const AUTOPLAY_LABEL = '🔀 เล่นต่ออัตโนมัติ';
+
+/** Host only: play a song from the history (queue is empty) and move it to the top of the history. */
+export async function playFromHistory(roomId: string, song: HistoryItem) {
+  const batch = writeBatch(db);
+  batch.update(roomRef(roomId), {
+    currentSong: {
+      videoId: song.videoId,
+      title: song.title,
+      thumbnail: song.thumbnail,
+      requestedBy: AUTOPLAY_LABEL,
+      requestedByUid: null,
+      startedAt: serverTimestamp(),
+    },
+    lastActivityAt: serverTimestamp(),
+    expiresAt: ROOM_EXPIRY(),
+  });
+  batch.update(historyRef(roomId, song.videoId), { playedAt: serverTimestamp(), expiresAt: CHILD_EXPIRY() });
+  await batch.commit();
+}
+
+/** Newest first, at most `HISTORY_LIMIT` songs. */
+export const HISTORY_LIMIT = 30;
+export function subscribeHistory(roomId: string, cb: (items: HistoryItem[]) => void, onError?: (e: Error) => void) {
+  return onSnapshot(
+    query(historyCol(roomId), orderBy('playedAt', 'desc'), limit(HISTORY_LIMIT)),
+    (snap) => cb(snap.docs.map((d) => d.data() as HistoryItem)),
+    onError,
+  );
+}
+
+/**
+ * Host: removes any song. Guest: only their own (the rules reject anything else). `removedItemId`
+ * lets the rules tie the counter decrement to this exact queue doc being deleted in the same batch.
+ */
 export async function removeItem(roomId: string, item: QueueItem) {
   const batch = writeBatch(db);
   batch.delete(queueRef(roomId, item.id));
-  if (item.requestedByUid) batch.update(memberRef(roomId, item.requestedByUid), { count: increment(-1) });
+  if (item.requestedByUid) {
+    batch.update(memberRef(roomId, item.requestedByUid), { count: increment(-1), removedItemId: item.id });
+  }
   await batch.commit();
 }
 
@@ -164,12 +213,13 @@ export async function clearQueue(roomId: string, items: QueueItem[]) {
   await batch.commit();
 }
 
-/** Deletes members, queue and then the room itself (children first: rules look up the room). */
+/** Deletes members, history, queue and then the room itself (children first: rules look up the room). */
 export async function closeRoom(roomId: string, items: QueueItem[]) {
-  const members = await getDocs(membersCol(roomId));
+  const [members, history] = await Promise.all([getDocs(membersCol(roomId)), getDocs(historyCol(roomId))]);
   const batch = writeBatch(db);
   for (const item of items) batch.delete(queueRef(roomId, item.id));
   for (const m of members.docs) batch.delete(m.ref);
+  for (const h of history.docs) batch.delete(h.ref);
   batch.delete(roomRef(roomId));
   await batch.commit();
 }

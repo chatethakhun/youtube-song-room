@@ -14,3 +14,20 @@ export function saveVolume(v: number) {
     /* ignore */
   }
 }
+
+/** Host setting: keep playing songs from the history when the queue runs out (default on). */
+export function loadAutoplay(): boolean {
+  try {
+    return localStorage.getItem('songroom:autoplay') !== '0';
+  } catch {
+    return true;
+  }
+}
+
+export function saveAutoplay(on: boolean) {
+  try {
+    localStorage.setItem('songroom:autoplay', on ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
+}

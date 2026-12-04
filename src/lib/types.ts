@@ -33,3 +33,12 @@ export interface Video {
   thumbnail: string;
   duration: string;
 }
+
+/** A song that has been played in the room (doc id == videoId) */
+export interface HistoryItem {
+  videoId: string;
+  title: string;
+  thumbnail: string;
+  requestedBy: string;
+  playedAt: Timestamp | null;
+}

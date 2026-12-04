@@ -1,5 +1,6 @@
 <script lang="ts">
   import { QuotaExceededError, getVideo, parseVideoId, searchVideos, youtubeConfigured } from '../lib/youtube';
+  import { isFavorite, toggleFavorite } from '../lib/favorites.svelte';
   import type { Video } from '../lib/types';
 
   let { onPick }: { onPick: (video: Video) => void | Promise<void> } = $props();
@@ -66,6 +67,12 @@
           <div class="title">{v.title}</div>
           <div class="muted small">{v.duration}</div>
         </div>
+        <button
+          class="star"
+          class:on={isFavorite(v.videoId)}
+          title="รายการโปรด"
+          onclick={() => toggleFavorite(v)}>{isFavorite(v.videoId) ? '★' : '☆'}</button
+        >
         <button class="primary" onclick={() => onPick(v)}>ขอเพลง</button>
       </li>
     {/each}

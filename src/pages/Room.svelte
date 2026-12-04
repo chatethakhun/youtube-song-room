@@ -7,16 +7,19 @@
     closeRoom,
     removeItem,
     requestSong,
+    subscribeHistory,
     subscribeQueue,
     subscribeRoom,
     swapItems,
   } from '../lib/rooms';
   import { getNickname, saveNickname } from '../lib/nickname';
   import { navigate } from '../lib/router.svelte';
-  import type { QueueItem, Room, Video } from '../lib/types';
+  import type { HistoryItem, QueueItem, Room, Video } from '../lib/types';
   import Search from '../components/Search.svelte';
   import NowPlaying from '../components/NowPlaying.svelte';
   import QueueList from '../components/QueueList.svelte';
+  import Favorites from '../components/Favorites.svelte';
+  import History from '../components/History.svelte';
   import HostPlayer from '../components/HostPlayer.svelte';
   import QrCode from '../components/QrCode.svelte';
   import { ROOM_TTL_MS } from '../lib/constants';
@@ -26,6 +29,7 @@
   let room = $state<Room | null>(null);
   let loaded = $state(false);
   let queue = $state<QueueItem[]>([]);
+  let history = $state<HistoryItem[]>([]);
   let uid = $state<string | null>(null);
   let loadError = $state('');
   let nickname = $state(getNickname());
@@ -56,9 +60,11 @@
       onErr,
     );
     const offQueue = subscribeQueue(roomId, (q) => (queue = q), onErr);
+    const offHistory = subscribeHistory(roomId, (h) => (history = h), onErr);
     return () => {
       offRoom();
       offQueue();
+      offHistory();
     };
   });
 
@@ -168,7 +174,7 @@
       <p class="muted small">สิทธิ์ Host ผูกกับเบราว์เซอร์นี้ (ล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่องแล้วจะเสียสิทธิ์)</p>
     </section>
 
-    <HostPlayer {roomId} current={room.currentSong} {queue} {skipSignal} />
+    <HostPlayer {roomId} current={room.currentSong} {queue} {history} {skipSignal} />
 
     <section class="card">
       <h2>ควบคุม</h2>
@@ -182,5 +188,7 @@
 
   <NowPlaying song={room.currentSong} />
   <Search onPick={pick} />
-  <QueueList items={queue} {isHost} onRemove={remove} onMove={move} />
+  <Favorites onPick={pick} />
+  <QueueList items={queue} {isHost} {uid} onRemove={remove} onMove={move} />
+  <History items={history} onPick={pick} />
 {/if}

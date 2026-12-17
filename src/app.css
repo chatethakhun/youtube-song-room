@@ -38,6 +38,16 @@ h2 {
   font-weight: 600;
 }
 
+/* Keep the page underneath an open modal from scrolling. Not overflow:hidden on html/body, which
+   shifts the layout and jumps the scroll position (modern-web-guidance: prevent-page-scroll-under-modal-dialog). */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 /* line-clamp helper for long song titles */
 .title {
   overflow: hidden;

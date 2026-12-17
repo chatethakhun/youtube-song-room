@@ -39,6 +39,17 @@
   let nickInput = $state('');
   let notice = $state('');
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+  let toastRegion: HTMLDivElement | undefined = $state();
+
+  // The toast region is a top-layer popover (popover="manual": no light dismiss, so it stays until the
+  // timer hides it). Where popovers are unsupported it falls back to a normal, positioned element.
+  $effect(() => {
+    const el = toastRegion;
+    if (!el || typeof el.showPopover !== 'function') return;
+    const shown = el.matches(':popover-open');
+    if (notice && !shown) el.showPopover();
+    else if (!notice && shown) el.hidePopover();
+  });
   let skipSignal = $state(0);
   let copied = $state(false);
   let showQr = $state(false);
@@ -177,11 +188,18 @@
     <Badge color={isHost ? 'primary' : 'gray'}>{isHost ? 'Host' : `แขก · ${nickname}`}</Badge>
   </header>
 
-  {#if notice}
-    <div class="pointer-events-none fixed inset-x-0 top-3 z-50 flex justify-center px-4">
-      <Toast color="primary" dismissable={false} class="pointer-events-auto max-w-sm">{notice}</Toast>
-    </div>
-  {/if}
+  <!-- one fixed region for every notification, so screen-reader users always find messages in the same place -->
+  <div
+    bind:this={toastRegion}
+    popover="manual"
+    role="region"
+    aria-label="การแจ้งเตือน"
+    class="pointer-events-none inset-x-0 top-3 bottom-auto m-0 flex w-full max-w-none justify-center border-0 bg-transparent p-0 px-4 fixed z-50 h-auto overflow-visible"
+  >
+    {#if notice}
+      <Toast color="primary" dismissable={false} class="pointer-events-auto max-w-sm" role="status">{notice}</Toast>
+    {/if}
+  </div>
 
   {#if isHost}
     <Card size="xl" class="mb-3 flex-col p-4">

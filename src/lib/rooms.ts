@@ -171,7 +171,7 @@ export async function playFromHistory(roomId: string, song: HistoryItem) {
 }
 
 /** Newest first, at most `HISTORY_LIMIT` songs. */
-export const HISTORY_LIMIT = 30;
+export const HISTORY_LIMIT = 50;
 export function subscribeHistory(roomId: string, cb: (items: HistoryItem[]) => void, onError?: (e: Error) => void) {
   return onSnapshot(
     query(historyCol(roomId), orderBy('playedAt', 'desc'), limit(HISTORY_LIMIT)),

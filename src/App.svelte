@@ -7,7 +7,7 @@
   const roomId = $derived(/^\/room\/([A-Za-z0-9_-]+)\/?$/.exec(router.path)?.[1] ?? null);
 </script>
 
-<main class="mx-auto max-w-2xl p-4">
+<main class={roomId ? 'mx-auto w-full max-w-[1600px] p-4' : 'mx-auto max-w-2xl p-4'}>
   {#if roomId}
     {#key roomId}
       <Room {roomId} />

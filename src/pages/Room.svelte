@@ -201,23 +201,35 @@
       </p>
     </Card>
 
-    <HostPlayer {roomId} current={room.currentSong} {queue} {history} {skipSignal} />
-
-    <Card size="xl" class="mb-3 flex-col p-4">
-      <h2 class="mb-3 text-lg text-white">ควบคุม</h2>
-      <div class="flex flex-wrap gap-2">
-        <Button color="alternative" onclick={() => skipSignal++}>
-          <ForwardStepSolid class="me-1.5 h-4 w-4" />ข้ามเพลง
-        </Button>
-        <Button color="alternative" onclick={clear} disabled={queue.length === 0}>เคลียร์คิว</Button>
-        <Button color="red" outline onclick={close}>ปิดห้อง</Button>
-      </div>
-    </Card>
   {/if}
 
-  <NowPlaying song={room.currentSong} />
-  <Search onPick={pick} />
-  <Favorites onPick={pick} />
-  <QueueList items={queue} {isHost} {uid} onRemove={remove} onMove={move} />
-  <History items={history} onPick={pick} />
+  <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]">
+    <aside class="min-w-0">
+      <History items={history} onPick={pick} />
+    </aside>
+
+    <section class="min-w-0">
+      <NowPlaying song={room.currentSong} />
+      {#if isHost}
+        <HostPlayer {roomId} current={room.currentSong} {queue} {history} {skipSignal} />
+
+        <Card size="xl" class="mb-3 flex-col p-4">
+          <h2 class="mb-3 text-lg text-white">ควบคุม</h2>
+          <div class="flex flex-wrap gap-2">
+            <Button color="alternative" onclick={() => skipSignal++}>
+              <ForwardStepSolid class="me-1.5 h-4 w-4" />ข้ามเพลง
+            </Button>
+            <Button color="alternative" onclick={clear} disabled={queue.length === 0}>เคลียร์คิว</Button>
+            <Button color="red" outline onclick={close}>ปิดห้อง</Button>
+          </div>
+        </Card>
+      {/if}
+      <QueueList items={queue} {isHost} {uid} onRemove={remove} onMove={move} />
+    </section>
+
+    <aside class="min-w-0">
+      <Search onPick={pick} />
+      <Favorites onPick={pick} />
+    </aside>
+  </div>
 {/if}
